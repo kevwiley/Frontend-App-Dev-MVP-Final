@@ -1,31 +1,38 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { useAuth } from "./AuthContext";
+import { updateUserFollowedActors } from "../services/authService";
 
 const FollowContext = createContext();
 
 export function FollowProvider({ children }) {
-  //loads saved following list from localStorage
-  const [followedActors, setFollowedActors] = useState(() => {
-    const savedActors = localStorage.getItem("followedActors");
-    return savedActors ? JSON.parse(savedActors) : [];
-  });
+  const { user, isAuthenticated } = useAuth();
+  const [followedActors, setFollowedActors] = useState([]);
 
-  //save following list whenever it changes
+  //load current user's followed actors when their account changes
   useEffect(() => {
-    localStorage.setItem("followedActors", JSON.stringify(followedActors));
-  }, [followedActors]);
+    if (isAuthenticated && user) {
+      setFollowedActors(user.followedActors || []);
+    } else {
+      setFollowedActors([]);
+    }
+  }, [user?.id, isAuthenticated]);
 
+  //follow or unfollow an actor
   function toggleFollow(actor) {
-    setFollowedActors((currentActors) => {
-      const alreadyFollowing = currentActors.some(
-        (item) => item.id === actor.id
-      );
+    if (!isAuthenticated || !user) return;
 
-      if (alreadyFollowing) {
-        return currentActors.filter((item) => item.id !== actor.id);
-      }
+    const alreadyFollowing = followedActors.some(
+      (item) => item.id === actor.id
+    );
 
-      return [...currentActors, actor];
-    });
+    const updatedFollowedActors = alreadyFollowing
+      ? followedActors.filter((item) => item.id !== actor.id)
+      : [...followedActors, actor];
+
+    setFollowedActors(updatedFollowedActors);
+
+    //save the updated list to user's account
+    updateUserFollowedActors(user.id, updatedFollowedActors);
   }
 
   function isFollowing(actorId) {

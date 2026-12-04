@@ -1,33 +1,41 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { useAuth } from "./AuthContext";
+import { updateUserWatchlist } from "../services/authService";
 
 const WatchlistContext = createContext();
 
 export function WatchlistProvider({ children }) {
-  //load saved watchlist from localStorage when app starts
-  const [watchlist, setWatchlist] = useState(() => {
-    const savedWatchlist = localStorage.getItem("watchlist");
-    return savedWatchlist ? JSON.parse(savedWatchlist) : [];
-  });
-
+  const { user, isAuthenticated } = useAuth();
+  const [watchlist, setWatchlist] = useState([]);
   const [selectedShow, setSelectedShow] = useState(null);
 
-  //save watchlist whenever it changes
+  //load current user's watchlist when their account changes
   useEffect(() => {
-    localStorage.setItem("watchlist", JSON.stringify(watchlist));
-  }, [watchlist]);
+    if (isAuthenticated && user) {
+      setWatchlist(user.watchlist || []);
+    } else {
+      setWatchlist([]);
+    }
 
+    setSelectedShow(null);
+  }, [user?.id, isAuthenticated]);
+
+  //add or remove a show from current user's watchlist
   function toggleWatchlist(show) {
-    setWatchlist((currentWatchlist) => {
-      const alreadyAdded = currentWatchlist.some(
-        (item) => item.id === show.id
-      );
+    if (!isAuthenticated || !user) return;
 
-      if (alreadyAdded) {
-        return currentWatchlist.filter((item) => item.id !== show.id);
-      }
+    const alreadyAdded = watchlist.some(
+      (item) => item.id === show.id
+    );
 
-      return [...currentWatchlist, show];
-    });
+    const updatedWatchlist = alreadyAdded
+      ? watchlist.filter((item) => item.id !== show.id)
+      : [...watchlist, show];
+
+    setWatchlist(updatedWatchlist);
+
+    //save updated list to this user's account.
+    updateUserWatchlist(user.id, updatedWatchlist);
   }
 
   function isInWatchlist(showId) {
